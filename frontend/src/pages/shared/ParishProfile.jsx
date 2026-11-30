@@ -754,7 +754,7 @@ export default function ParishProfile() {
             <dl className="facts">
               <div>
                 <dt>Registered</dt>
-                <dd>{parish.createdAt ? formatLongDate(parish.createdAt.slice(0, 10)) : '—'}</dd>
+                <dd>{parish.createdAt ? formatLongDate(parish.createdAt) : '—'}</dd>
               </div>
               <div>
                 <dt>Status</dt>

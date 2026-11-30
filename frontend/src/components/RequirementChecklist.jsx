@@ -147,7 +147,7 @@ export default function RequirementChecklist({
                   </span>
                   {requirement.verifiedByName ? ` · ${requirement.verifiedByName}` : ''}
                   {requirement.verifiedAt
-                    ? ` · ${formatLongDate(requirement.verifiedAt.slice(0, 10))}`
+                    ? ` · ${formatLongDate(requirement.verifiedAt)}`
                     : ''}
                 </p>
                 {requirement.description && <p className="muted">{requirement.description}</p>}

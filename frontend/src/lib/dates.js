@@ -37,9 +37,26 @@ export function formatWeekRange(now = new Date()) {
   return `${startLabel} – ${endLabel}`
 }
 
-export function formatLongDate(iso) {
-  const [year, month, day] = iso.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString('en-US', {
+// A date column crosses the wire as 'YYYY-MM-DD' and must be built field by field,
+// or UTC parsing moves it a day. A timestamptz arrives whole and must NOT be
+// truncated, or its calendar day is the UTC one rather than the reader's.
+function parseDateValue(value) {
+  if (!value) return null
+  const text = String(value)
+  let date
+  if (text.length > 10) {
+    date = new Date(text)
+  } else {
+    const [year, month, day] = text.split('-').map(Number)
+    date = new Date(year, month - 1, day)
+  }
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+export function formatLongDate(value) {
+  const date = parseDateValue(value)
+  if (!date) return '—'
+  return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -67,9 +84,10 @@ export function formatMonth(year, monthIndex) {
   })
 }
 
-export function formatWeekdayDate(iso) {
-  const [year, month, day] = iso.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString('en-US', {
+export function formatWeekdayDate(value) {
+  const date = parseDateValue(value)
+  if (!date) return '—'
+  return date.toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',

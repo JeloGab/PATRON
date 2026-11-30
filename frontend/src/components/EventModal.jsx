@@ -139,7 +139,7 @@ export default function EventModal({ event, role, priests = [], onClose, onChang
         {event.approvedAt && (
           <div>
             <dt>Approved</dt>
-            <dd>{formatLongDate(event.approvedAt.slice(0, 10))}</dd>
+            <dd>{formatLongDate(event.approvedAt)}</dd>
           </div>
         )}
         {event.statusReason && (

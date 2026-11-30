@@ -1329,6 +1329,25 @@ img {
   color: var(--ink);
 }
 
+/* The read-only counterpart to the Mark fee paid button, for a priest or a closed
+   request. It borrows the button's box so the Payment row sits identically in
+   every role instead of inheriting a paragraph's margins. */
+.fee-state {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.7rem;
+  margin: 0;
+  padding: 0 0.15rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.fee-state--paid {
+  color: var(--muted);
+}
+.fee-state--unpaid {
+  color: #7a5a12;
+}
+
 .mono {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.92rem;

@@ -275,8 +275,8 @@ export default function ApplicationModal({ request, role, onClose, onChange, onS
             {request.isPaid ? 'Fee already marked paid' : busy === 'paid' ? 'Saving…' : 'Mark fee paid'}
           </button>
         ) : (
-          <p className={request.isPaid ? 'notice' : 'muted'}>
-            {request.isPaid ? 'Fee marked paid by the office.' : 'The office has not marked the fee paid.'}
+          <p className={request.isPaid ? 'fee-state fee-state--paid' : 'fee-state fee-state--unpaid'}>
+            {request.isPaid ? 'Fee paid by the office' : 'Fee not marked paid'}
           </p>
         )}
       </div>
