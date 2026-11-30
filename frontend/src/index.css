@@ -925,12 +925,6 @@ textarea:focus {
 }
 
 /* Quiet chip: a marker, not a status */
-.chip--quiet {
-  background: var(--ivory);
-  color: var(--muted);
-  border: 1px solid var(--line);
-}
-
 .form-card {
   width: 100%;
 }
@@ -1327,6 +1321,14 @@ img {
   color: var(--gold-soft);
 }
 
+/* The payment reference, sat beside the Mark fee paid button. */
+.fee-value {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
 .mono {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.92rem;
@@ -1645,6 +1647,19 @@ img {
   text-transform: uppercase;
   padding: 0.28rem 0.6rem;
   border-radius: 999px;
+}
+
+.chip--quiet {
+  background: var(--ivory);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+/* An unpaid fee is stated, not left to the absence of the paid chip. */
+.chip--warn {
+  background: #fff8e8;
+  color: #7a5a12;
+  border: 1px solid #d9c48a;
 }
 
 .parish-card__body {

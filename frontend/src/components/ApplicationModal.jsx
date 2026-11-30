@@ -1,4 +1,5 @@
-// One document request; attaching the register entry is what verifies it.
+// One document request. The fee is checked first, then the register entry is
+// attached, and attaching is what verifies it.
 
 import { useCallback, useEffect, useState } from 'react'
 import { authed, isSessionError } from '../lib/api.js'
@@ -28,12 +29,16 @@ export default function ApplicationModal({ request, role, onClose, onChange, onS
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
   const [idPreview, setIdPreview] = useState(null)
+  const [waived, setWaived] = useState(false)
 
   const isManager = role === 'manager'
   const isPriest = role === 'priest'
   const open = OPEN_STATUSES.includes(request.status)
   const canApprove = isPriest && request.status === 'verified'
   const canReject = isManager ? open : request.status === 'verified'
+  // An entry already attached means the request is past this gate; re-attaching a
+  // correction must stay possible, and legacy rows predate the fee step.
+  const feeCleared = request.isPaid || waived || Boolean(request.recordId)
 
   useEffect(() => {
     let live = true
@@ -156,7 +161,11 @@ export default function ApplicationModal({ request, role, onClose, onChange, onS
       <div className="modal__meta">
         <span className={statusPill(request.status)}>{STATUS_LABEL[request.status]}</span>
         {request.isWalkIn && <span className="chip chip--quiet">Walk-in</span>}
-        {request.isPaid && <span className="chip chip--quiet">Fee paid</span>}
+        {request.isPaid ? (
+          <span className="chip chip--quiet">Fee paid</span>
+        ) : (
+          open && <span className="chip chip--warn">Fee not marked paid</span>
+        )}
       </div>
 
       <p className="muted">{STATUS_HINT[request.status]}</p>
@@ -192,18 +201,6 @@ export default function ApplicationModal({ request, role, onClose, onChange, onS
         <div>
           <dt>Purpose</dt>
           <dd>{request.purpose}</dd>
-        </div>
-        <div>
-          <dt>Payment reference</dt>
-          <dd>
-            {request.invoiceNo ? (
-              <code>{request.invoiceNo}</code>
-            ) : (
-              <span className="muted">
-                {request.isWalkIn ? 'Paid at the counter' : 'Not provided'}
-              </span>
-            )}
-          </dd>
         </div>
         {request.subjectBirthDate && (
           <div>
@@ -253,6 +250,41 @@ export default function ApplicationModal({ request, role, onClose, onChange, onS
         )}
       </dl>
 
+      <h3 className="eyebrow">Payment</h3>
+      <div className="verify-bar">
+        <div className="verify-bar__field">
+          <span>Payment reference number</span>
+          {request.invoiceNo ? (
+            <p className="fee-value mono">{request.invoiceNo}</p>
+          ) : (
+            <p className="muted">
+              {request.isWalkIn
+                ? 'Paid at the counter — a walk-in keeps no reference number.'
+                : 'The requestor gave none.'}
+            </p>
+          )}
+        </div>
+
+        {isManager && open ? (
+          <button
+            type="button"
+            className="btn btn--gold"
+            onClick={() => act({ label: 'paid', path: `/api/documents/${request.applicationId}/paid` })}
+            disabled={request.isPaid || busy === 'paid'}
+          >
+            {request.isPaid ? 'Fee already marked paid' : busy === 'paid' ? 'Saving…' : 'Mark fee paid'}
+          </button>
+        ) : (
+          <p className={request.isPaid ? 'notice' : 'muted'}>
+            {request.isPaid ? 'Fee marked paid by the office.' : 'The office has not marked the fee paid.'}
+          </p>
+        )}
+      </div>
+      <p className="hint">
+        Check this number against the parish’s payment records before marking it paid. Marking it
+        cannot be undone, and the register entry is attached after this step.
+      </p>
+
       <h3 className="eyebrow">Identification</h3>
       {request.hasIdFile ? (
         <div className="id-file">
@@ -300,8 +332,28 @@ export default function ApplicationModal({ request, role, onClose, onChange, onS
         </p>
       )}
 
-      {isManager && open && (
+      {isManager && open && !feeCleared && (
+        <div className="notice">
+          <p>
+            <strong>Mark the fee paid first.</strong> Check the payment reference above against the
+            parish’s records, then press <em>Mark fee paid</em>. The register can be searched once
+            that is done — attaching an entry is what sends this request to a priest.
+          </p>
+          <div className="form-actions__buttons">
+            <button type="button" className="btn btn--ghost" onClick={() => setWaived(true)}>
+              The fee is waived — attach anyway
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isManager && open && feeCleared && (
         <>
+          {waived && !request.isPaid && (
+            <p className="muted">
+              The fee was waived for this request, so the entry can be attached without it.
+            </p>
+          )}
           <form className="verify-bar" onSubmit={search}>
             <label className="verify-bar__field">
               <span>
@@ -380,17 +432,6 @@ export default function ApplicationModal({ request, role, onClose, onChange, onS
 
       <h3 className="eyebrow">Actions</h3>
       <div className="form-actions__buttons">
-        {isManager && open && (
-          <button
-            type="button"
-            className="btn btn--gold"
-            onClick={() => act({ label: 'paid', path: `/api/documents/${request.applicationId}/paid` })}
-            disabled={request.isPaid || busy === 'paid'}
-          >
-            {request.isPaid ? 'Fee already marked paid' : busy === 'paid' ? 'Saving…' : 'Mark fee paid'}
-          </button>
-        )}
-
         {canApprove && (
           <button
             type="button"
