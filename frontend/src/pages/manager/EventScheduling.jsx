@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import BlockRemoveButton from '../../components/BlockRemoveButton.jsx'
 import EventModal from '../../components/EventModal.jsx'
 import EventTable from '../../components/EventTable.jsx'
 import Skeleton from '../../components/Skeleton.jsx'
@@ -33,6 +34,7 @@ export default function EventScheduling() {
   const [dayOpen, setDayOpen] = useState(false)
   const [showBlocked, setShowBlocked] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
   const endSession = useCallback(() => {
     clearSession()
@@ -96,6 +98,22 @@ export default function EventScheduling() {
     setEvents(null)
   }
 
+  function blockRemoved(block) {
+    setError('')
+    const still = blocks.filter(
+      (item) => item.date === block.date && item.blockedDateId !== block.blockedDateId,
+    ).length
+    setBlocks((current) =>
+      current.filter((item) => item.blockedDateId !== block.blockedDateId),
+    )
+    setNotice(
+      still > 0
+        ? `${formatWeekdayDate(block.date)} still carries ${still} other block${still === 1 ? '' : 's'}, so the day stays closed.`
+        : `${formatWeekdayDate(block.date)} is open again. Events already on it were not touched.`,
+    )
+    load()
+  }
+
   function applyChange(next) {
     setEvents((current) =>
       (current ?? []).map((item) => (item.eventId === next.eventId ? next : item)),
@@ -134,6 +152,8 @@ export default function EventScheduling() {
         </div>
       </header>
 
+      {notice && <p className="notice">{notice}</p>}
+
       {error && (
         <p className="alert" role="alert">
           {error}
@@ -154,6 +174,7 @@ export default function EventScheduling() {
                     <th>Hours</th>
                     <th>Scope</th>
                     <th>Reason</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -167,6 +188,15 @@ export default function EventScheduling() {
                       </td>
                       <td>{block.type === 'parish' ? 'Whole parish' : 'One priest'}</td>
                       <td>{block.reason || '—'}</td>
+                      <td>
+                        <BlockRemoveButton
+                          block={block}
+                          className="btn btn--danger"
+                          onRemoved={blockRemoved}
+                          onError={setError}
+                          onSessionEnd={endSession}
+                        />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -254,6 +284,12 @@ export default function EventScheduling() {
                         {block.startTime ? timeRange(block.startTime, block.endTime) : 'Whole day'}
                         {block.reason ? ` · ${block.reason}` : ''}
                       </span>
+                      <BlockRemoveButton
+                        block={block}
+                        onRemoved={blockRemoved}
+                        onError={setError}
+                        onSessionEnd={endSession}
+                      />
                     </li>
                   ))}
                 </ul>
