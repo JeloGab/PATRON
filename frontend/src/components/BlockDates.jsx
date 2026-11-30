@@ -1,7 +1,7 @@
 // Blocked dates: 'parish' closes the day for all, 'priest' for one. Saving warns.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useConfirm } from './ConfirmProvider.jsx'
+import BlockRemoveButton from './BlockRemoveButton.jsx'
 import DatePickerModal from './DatePickerModal.jsx'
 import Skeleton from './Skeleton.jsx'
 import { authed, isSessionError } from '../lib/api.js'
@@ -12,9 +12,21 @@ import { STATUS_LABEL, clock, eventTypeLabel, timeRange } from '../lib/schedule.
 const LIST_DAYS = 91
 const MAX_DATES = 31
 
+function spanDates(fromDate, toDate) {
+  if (!fromDate) return []
+  const last = toDate && toDate >= fromDate ? toDate : fromDate
+  const [year, month, day] = fromDate.split('-').map(Number)
+  const out = []
+  for (let offset = 0; offset < 366; offset += 1) {
+    const iso = new Date(Date.UTC(year, month - 1, day + offset)).toISOString().slice(0, 10)
+    out.push(iso)
+    if (iso >= last) break
+  }
+  return out
+}
+
 export default function BlockDates({ scope, priests = [], selfId, selfName, onSessionEnd }) {
   const isParishScope = scope === 'parish'
-  const { ask } = useConfirm()
   const [form, setForm] = useState({
     type: isParishScope ? 'parish' : 'priest',
     priestId: selfId ?? '',
@@ -29,17 +41,20 @@ export default function BlockDates({ scope, priests = [], selfId, selfName, onSe
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
-  const [busyId, setBusyId] = useState(null)
   const [several, setSeveral] = useState(false)
   const [dates, setDates] = useState([])
   const [picking, setPicking] = useState(false)
+  const [page, setPage] = useState(0)
 
   const timed = form.type === 'priest'
 
+  const from = isoOffset(page * LIST_DAYS)
+  const to = isoOffset(page * LIST_DAYS + LIST_DAYS - 1)
+
   const load = useCallback(async () => {
-    const from = todayISO()
-    const to = isoOffset(LIST_DAYS)
-    const r = await authed({ path: `/api/blocked-dates?from=${from}&to=${to}` })
+    const start = isoOffset(page * LIST_DAYS)
+    const end = isoOffset(page * LIST_DAYS + LIST_DAYS - 1)
+    const r = await authed({ path: `/api/blocked-dates?from=${start}&to=${end}` })
     if (isSessionError(r)) {
       onSessionEnd()
       return
@@ -50,7 +65,7 @@ export default function BlockDates({ scope, priests = [], selfId, selfName, onSe
       return
     }
     setBlocks(r.json.blocks)
-  }, [onSessionEnd])
+  }, [onSessionEnd, page])
 
   useEffect(() => {
     load()
@@ -61,6 +76,28 @@ export default function BlockDates({ scope, priests = [], selfId, selfName, onSe
     if (isParishScope) return blocks
     return blocks.filter((block) => block.type === 'priest' && block.priestId === selfId)
   }, [blocks, isParishScope, selfId])
+
+  const existing = useCallback(
+    (date, shared) =>
+      (blocks ?? []).find(
+        (block) =>
+          block.date === date &&
+          block.type === shared.type &&
+          (block.priestId ?? null) === (shared.priestId ?? null) &&
+          (block.startTime ?? '').slice(0, 5) === (shared.startTime ?? '') &&
+          (block.endTime ?? '').slice(0, 5) === (shared.endTime ?? ''),
+      ),
+    [blocks],
+  )
+
+  function alreadyBlocked(dateList, shared) {
+    const clashes = dateList.filter((date) => existing(date, shared))
+    if (clashes.length === 0) return ''
+    const when = clashes.map((date) => formatWeekdayDate(date)).join(', ')
+    return clashes.length === 1
+      ? `${when} already carries that exact block. Remove the one below instead of adding a second — two blocks on one day both have to be removed before the day reopens.`
+      : `${when} already carry that exact block. Remove them below instead of adding a second one on each.`
+  }
 
   function update(field) {
     return (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
@@ -201,6 +238,13 @@ export default function BlockDates({ scope, priests = [], selfId, selfName, onSe
     if (form.reason.trim()) shared.reason = form.reason.trim()
     if (form.type === 'priest') shared.priestId = form.priestId
 
+    const wanted = several ? [...dates].sort() : spanDates(form.fromDate, form.toDate)
+    const duplicate = alreadyBlocked(wanted, shared)
+    if (duplicate) {
+      setError(duplicate)
+      return
+    }
+
     if (several) {
       await submitSeveral(shared)
       return
@@ -233,29 +277,19 @@ export default function BlockDates({ scope, priests = [], selfId, selfName, onSe
     load()
   }
 
-  async function remove(block) {
-    const ok = await ask({
-      title: 'Remove block',
-      message: `Remove the block on ${formatLongDate(block.date)}?`,
-      confirmLabel: 'Remove',
-    })
-    if (!ok) return
-    setBusyId(block.blockedDateId)
+  function removed(block) {
     setError('')
-    setNotice('')
-
-    const r = await authed({ method: 'DELETE', path: `/api/blocked-dates/${block.blockedDateId}` })
-    setBusyId(null)
-
-    if (isSessionError(r)) {
-      onSessionEnd()
-      return
-    }
-    if (!r.ok) {
-      setError(messageFor(r))
-      return
-    }
-    setNotice('The block was removed. Events already scheduled were never touched.')
+    setBlocks((current) =>
+      (current ?? []).filter((item) => item.blockedDateId !== block.blockedDateId),
+    )
+    const still = (blocks ?? []).filter(
+      (item) => item.date === block.date && item.blockedDateId !== block.blockedDateId,
+    ).length
+    setNotice(
+      still > 0
+        ? `That block is gone, but ${formatLongDate(block.date)} still carries ${still} other block${still === 1 ? '' : 's'} — the day stays closed until those are removed too.`
+        : `${formatLongDate(block.date)} is open again. Events already scheduled were never touched.`,
+    )
     load()
   }
 
@@ -441,15 +475,36 @@ export default function BlockDates({ scope, priests = [], selfId, selfName, onSe
       <section className="panel">
         <div className="panel__head">
           <h2>{isParishScope ? 'Blocked dates' : 'Your unavailable dates'}</h2>
+          <div className="panel__actions month-nav">
+            <button type="button" className="btn btn--ghost" onClick={() => setPage((p) => p - 1)}>
+              ← Earlier
+            </button>
+            <button type="button" className="btn btn--ghost" onClick={() => setPage((p) => p + 1)}>
+              Later →
+            </button>
+            {page !== 0 && (
+              <>
+                <span className="month-nav__sep" aria-hidden="true" />
+                <button type="button" className="btn" onClick={() => setPage(0)}>
+                  Today
+                </button>
+              </>
+            )}
+          </div>
         </div>
+
+        <p className="muted form-hint">
+          {formatLongDate(from)} to {formatLongDate(to)}. Every block ever set can be reached from
+          here — step the window back or forward to remove one outside it.
+        </p>
 
         {shown === null ? (
           <Skeleton variant="lines" label="Loading blocked dates…" />
         ) : shown.length === 0 ? (
           <p className="empty">
             {isParishScope
-              ? 'No date is blocked in the next three months.'
-              : 'You have no unavailable dates in the next three months.'}
+              ? 'No date is blocked in this window.'
+              : 'You have no unavailable dates in this window.'}
           </p>
         ) : (
           <div className="table-wrap">
@@ -473,14 +528,13 @@ export default function BlockDates({ scope, priests = [], selfId, selfName, onSe
                     )}
                     <td>{block.reason || '—'}</td>
                     <td>
-                      <button
-                        type="button"
-                        className="btn btn--ghost"
-                        onClick={() => remove(block)}
-                        disabled={busyId === block.blockedDateId}
-                      >
-                        {busyId === block.blockedDateId ? 'Removing…' : 'Remove'}
-                      </button>
+                      <BlockRemoveButton
+                        block={block}
+                        className="btn btn--danger"
+                        onRemoved={removed}
+                        onError={setError}
+                        onSessionEnd={onSessionEnd}
+                      />
                     </td>
                   </tr>
                 ))}

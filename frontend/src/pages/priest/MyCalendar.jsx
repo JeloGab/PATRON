@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import BlockRemoveButton from '../../components/BlockRemoveButton.jsx'
 import EventModal from '../../components/EventModal.jsx'
 import EventTable from '../../components/EventTable.jsx'
 import Skeleton from '../../components/Skeleton.jsx'
@@ -33,6 +34,7 @@ export default function MyCalendar() {
   const [openId, setOpenId] = useState(null)
   const [mineOnly, setMineOnly] = useState(true)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
   const endSession = useCallback(() => {
     clearSession()
@@ -97,6 +99,20 @@ export default function MyCalendar() {
       event.eventDate >= today,
   )
 
+  function blockRemoved(block) {
+    setError('')
+    const still = blocks.filter(
+      (item) => item.date === block.date && item.blockedDateId !== block.blockedDateId,
+    ).length
+    setBlocks((current) => current.filter((item) => item.blockedDateId !== block.blockedDateId))
+    setNotice(
+      still > 0
+        ? `${formatWeekdayDate(block.date)} still carries ${still} other block${still === 1 ? '' : 's'}, so the day stays closed.`
+        : `${formatWeekdayDate(block.date)} is open again. Events already on it were not touched.`,
+    )
+    load()
+  }
+
   function shiftMonth(amount) {
     const next = new Date(cursor.year, cursor.month + amount, 1)
     setCursor({ year: next.getFullYear(), month: next.getMonth() })
@@ -131,6 +147,8 @@ export default function MyCalendar() {
           </Link>
         </div>
       </header>
+
+      {notice && <p className="notice">{notice}</p>}
 
       {error && (
         <p className="alert" role="alert">
@@ -213,6 +231,12 @@ export default function MyCalendar() {
                         {block.startTime ? timeRange(block.startTime, block.endTime) : 'Whole day'}
                         {block.reason ? ` · ${block.reason}` : ''}
                       </span>
+                      <BlockRemoveButton
+                        block={block}
+                        onRemoved={blockRemoved}
+                        onError={setError}
+                        onSessionEnd={endSession}
+                      />
                     </li>
                   ))}
                   {dayMyBlocks.map((block) => (
@@ -222,6 +246,12 @@ export default function MyCalendar() {
                         {block.startTime ? timeRange(block.startTime, block.endTime) : 'Whole day'}
                         {block.reason ? ` · ${block.reason}` : ''}
                       </span>
+                      <BlockRemoveButton
+                        block={block}
+                        onRemoved={blockRemoved}
+                        onError={setError}
+                        onSessionEnd={endSession}
+                      />
                     </li>
                   ))}
                 </ul>

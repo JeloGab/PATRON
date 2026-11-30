@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import PhotoDrop from '../../components/PhotoDrop.jsx'
 import Skeleton from '../../components/Skeleton.jsx'
 import { authed, call, isSessionError } from '../../lib/api.js'
 import {
@@ -38,6 +39,7 @@ export default function RequestDocument() {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [idFile, setIdFile] = useState(null)
+  const [idPreview, setIdPreview] = useState('')
 
   useEffect(() => {
     let live = true
@@ -73,6 +75,13 @@ export default function RequestDocument() {
     }
   }, [id])
 
+  useEffect(
+    () => () => {
+      if (idPreview) URL.revokeObjectURL(idPreview)
+    },
+    [idPreview],
+  )
+
   if (!user) return <Navigate to="/login" replace />
 
   if (loading) {
@@ -98,6 +107,25 @@ export default function RequestDocument() {
 
   function update(field) {
     return (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
+  }
+
+  async function attachId(files) {
+    const file = files[0]
+    if (!file) return
+
+    const bad = await checkIdFile(file)
+    if (bad) {
+      setError(bad)
+      return
+    }
+    setError('')
+    setIdPreview(file.type.startsWith('image/') ? URL.createObjectURL(file) : '')
+    setIdFile(file)
+  }
+
+  function detachId() {
+    setIdPreview('')
+    setIdFile(null)
   }
 
   const chosen = types.find((type) => type.documentTypeId === form.documentTypeId) ?? null
@@ -327,19 +355,48 @@ export default function RequestDocument() {
             </span>
           </label>
 
-          <label className="field field--full">
+          <div className="field field--full">
             <span>Photo or scan of a valid ID</span>
-            <input
-              type="file"
-              accept={ACCEPT}
-              onChange={(event) => setIdFile(event.target.files?.[0] ?? null)}
-            />
-            <span className="form-hint">
-              Optional, and only useful if you are requesting this for someone else — it is how
-              the office checks the relationship you stated above. A walk-in shows their ID at
-              the counter instead. JPEG, PNG, WebP or PDF, up to 5 MB.
-            </span>
-          </label>
+            {idFile ? (
+              <ul className="priest-list">
+                <li className="priest-list__row">
+                  <div>
+                    <strong>{idFile.name}</strong>
+                    <p className="muted">
+                      {idFile.type || 'file'} ·{' '}
+                      {Math.max(1, Math.round(idFile.size / 1024))} KB
+                    </p>
+                    {idPreview ? (
+                      <img className="feed__image" src={idPreview} alt={idFile.name} />
+                    ) : (
+                      <p className="muted">
+                        A PDF cannot be previewed here. The office opens it when it checks the
+                        request.
+                      </p>
+                    )}
+                  </div>
+                  <div className="form-actions__buttons">
+                    <button
+                      type="button"
+                      className="btn btn--danger btn--tight"
+                      onClick={detachId}
+                      disabled={pending}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              </ul>
+            ) : (
+              <PhotoDrop
+                onFiles={attachId}
+                accept={ACCEPT}
+                disabled={pending}
+                lead="Drag a photo or scan of the ID here"
+                hint="Optional, and only useful if you are requesting this for someone else — it is how the office checks the relationship you stated above. A walk-in shows their ID at the counter instead. JPEG, PNG, WebP or PDF, up to 5 MB. It is attached when the request is submitted."
+              />
+            )}
+          </div>
         </div>
 
         <div className="form-actions">

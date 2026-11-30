@@ -383,7 +383,7 @@ export default function ApplicationModal({ request, role, onClose, onChange, onS
         {isManager && open && (
           <button
             type="button"
-            className="btn btn--ghost"
+            className="btn btn--gold"
             onClick={() => act({ label: 'paid', path: `/api/documents/${request.applicationId}/paid` })}
             disabled={request.isPaid || busy === 'paid'}
           >
