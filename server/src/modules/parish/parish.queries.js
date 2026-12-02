@@ -132,7 +132,8 @@ export async function clearParishPageToken(actor) {
   return withActor(actor, async (client) => {
     const { rowCount } = await client.query(
       `update public.parish
-          set facebook_page_token = null
+          set facebook_page_token = null,
+              facebook_page_id = null
         where parish_id = public.current_parish_id()`
     )
     return rowCount
