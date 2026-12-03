@@ -2544,6 +2544,32 @@ h3.eyebrow:not(:first-child) {
   border-radius: 12px;
 }
 
+.skel__feed {
+  margin-top: 0;
+}
+
+.skel__feeditem .skel__line:last-child {
+  margin-bottom: 0;
+}
+
+.skel__gap {
+  display: block;
+  height: 0.6rem;
+}
+
+.skel__logoframe {
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  margin: 0.7rem auto 0.9rem;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+}
+
+.skel__logo .skel__line {
+  margin: 0 auto;
+}
+
 /* Empty states */
 
 .empty-card__title {
