@@ -1,6 +1,6 @@
 // Placeholders in the shape of the content that is coming, instead of a spinner.
 
-const DEFAULTS = { lines: 3, cards: 6, rows: 4, table: 5, form: 5, media: 1 }
+const DEFAULTS = { lines: 3, cards: 6, rows: 4, table: 5, form: 5, media: 1, feed: 3 }
 
 function Line({ width = '100%', tall = false }) {
   return <span className={`skeleton skel__line${tall ? ' skel__line--tall' : ''}`} style={{ width }} />
@@ -110,6 +110,34 @@ function Media({ count }) {
   )
 }
 
+function Feed({ count }) {
+  return (
+    <ul className="feed skel__feed" aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => (
+        <li key={i} className="card feed__item skel__feeditem">
+          <Line width="38%" tall />
+          <Line width="22%" />
+          <span className="skel__gap" />
+          <Line width="100%" />
+          <Line width="96%" />
+          <Line width="64%" />
+          <span className="skel__gap" />
+          <Line width="28%" />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Logo() {
+  return (
+    <div className="skel__logo" aria-hidden="true">
+      <span className="skeleton skel__logoframe" />
+      <Line width="60%" />
+    </div>
+  )
+}
+
 function Lines({ count }) {
   return (
     <div className="skel__lines" aria-hidden="true">
@@ -133,6 +161,8 @@ export default function Skeleton({ variant = 'lines', count, label = 'Loading…
       {variant === 'form' && <Form count={n} />}
       {variant === 'detail' && <Detail />}
       {variant === 'media' && <Media count={n} />}
+      {variant === 'feed' && <Feed count={n} />}
+      {variant === 'logo' && <Logo />}
       {variant === 'lines' && <Lines count={n} />}
     </div>
   )

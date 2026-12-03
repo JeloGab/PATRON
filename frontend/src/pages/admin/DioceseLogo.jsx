@@ -122,14 +122,6 @@ export default function DioceseLogo() {
     setNotice('Logo removed. Certificates print without it.')
   }
 
-  if (loading) {
-    return (
-      <div className="page">
-        <Skeleton variant="media" label="Loading the logo…" />
-      </div>
-    )
-  }
-
   return (
     <div className="page">
       <header className="page__hero">
@@ -153,7 +145,9 @@ export default function DioceseLogo() {
           <Icon name="image" /> Current logo
         </p>
 
-        {url ? (
+        {loading ? (
+          <Skeleton variant="logo" label="Loading the logo…" />
+        ) : url ? (
           <>
             <img className="logo-preview" src={url} alt="Diocese logo" />
             <div className="form-actions__buttons">

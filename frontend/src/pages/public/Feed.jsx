@@ -51,7 +51,7 @@ export default function Feed() {
       )}
 
       {announcements === null ? (
-        <Skeleton variant="cards" label="Loading the feed…" />
+        <Skeleton variant="feed" label="Loading the feed…" />
       ) : announcements.length === 0 ? (
         <p className="empty">No announcement has been published yet.</p>
       ) : (

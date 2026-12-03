@@ -354,7 +354,7 @@ export default function Announcements() {
       </Seg>
 
       {announcements === null ? (
-        <Skeleton variant="cards" label="Loading announcements…" />
+        <Skeleton variant="feed" label="Loading announcements…" />
       ) : rows.length === 0 ? (
         <p className="empty">No {STATUS_LABEL[status].toLowerCase()} announcement.</p>
       ) : (
